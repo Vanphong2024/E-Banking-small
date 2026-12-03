@@ -1,5 +1,6 @@
 package com.phong.mini_banking.service;
 import com.phong.mini_banking.entity.*;
+import com.phong.mini_banking.dto.CustomerCreateRequest;
 import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
@@ -26,14 +27,25 @@ public UserService(UserRepository userRepository, PasswordEncoder passwordEncode
         return userRepository.findById(id);
     }
 
-public User createUser(User user) {
- String email = normalizeEmail(user.getEmail());
+public User createUser(CustomerCreateRequest request) {
+ if (request == null) {
+     throw new IllegalArgumentException("Thông tin khách hàng không hợp lệ.");
+ }
+ String email = normalizeEmail(request.getEmail());
  if (userRepository.findByNormalizedEmail(email).isPresent()) {
      throw new IllegalArgumentException("Email khách hàng đã tồn tại.");
  }
+ if (request.getUsername() == null || request.getUsername().isBlank()
+         || request.getFullName() == null || request.getFullName().isBlank()
+         || request.getPassword() == null || request.getPassword().isBlank()) {
+     throw new IllegalArgumentException("Vui lòng nhập đầy đủ thông tin khách hàng.");
+ }
+ User user = new User();
+ user.setUsername(request.getUsername().strip());
+ user.setFullName(request.getFullName().strip());
  user.setEmail(email);
  user.setRole(Role.CUSTOMER);
- String encodedPassword =passwordEncoder.encode(user.getPassword());
+ String encodedPassword = passwordEncoder.encode(request.getPassword());
 user.setPassword(encodedPassword);
 return userRepository.save(user);
 }

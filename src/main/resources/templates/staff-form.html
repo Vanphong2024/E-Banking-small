@@ -13,10 +13,9 @@
     <p th:if="${error}" th:text="${error}" role="alert"></p>
 
     <form th:action="@{/staff/create}"
-          th:object="${user}"
+          th:object="${customer}"
           method="post">
     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-    <input type="hidden" th:field="*{userId}">
      <div class="form-group">
     <label for="username">Tên đăng nhập</label>
     <input type="text"

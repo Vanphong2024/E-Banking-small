@@ -1,6 +1,6 @@
 package com.phong.mini_banking.controller;
+import com.phong.mini_banking.dto.CustomerCreateRequest;
 import com.phong.mini_banking.entity.User;
-import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.service.UserService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -45,19 +45,18 @@ public class UserController {
     }
 @GetMapping("/create")
 public String showCreateFrom(Model model) {
-model.addAttribute("user",new User());
+model.addAttribute("customer",new CustomerCreateRequest());
 return "staff-form";
 
 }
     // Add User
     @PostMapping ("/create")
-    public String createUser(@ModelAttribute User user, Model model) {
-        user.setRole(Role.CUSTOMER);
+    public String createUser(@ModelAttribute("customer") CustomerCreateRequest customer, Model model) {
         try {
-        userService.createUser(user);
+        userService.createUser(customer);
         return "redirect:/staff";
         } catch (IllegalArgumentException exception) {
-            user.setPassword("");
+            customer.setPassword("");
             model.addAttribute("error", exception.getMessage());
             return "staff-form";
         }
