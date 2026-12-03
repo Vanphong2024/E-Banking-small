@@ -14,6 +14,8 @@ import java.util.Optional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.time.LocalDateTime;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 @Service
 public class TransactionService {
 
@@ -85,10 +87,10 @@ public void transferMoney(User sender, String receiverAccountNumber, BigDecimal 
 
 }
 
-public transaction getTransactionById(Long id) {
-    return transactionRepository.findById(id)
+public transaction getTransactionById(Long id, Long accountId) {
+    return transactionRepository.findByIdAndAccountId(id, accountId)
             .orElseThrow(() ->
-                new IllegalArgumentException("Không tìm thấy giao dịch")
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch")
             );
 }
 // Lấy danh sách giao dịch của người dùng  

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi tiết giao dịch | Mini Banking</title>
+    <link rel="stylesheet" th:href="@{/css/transfer.css}">
+</head>
+<body>
+<main class="container">
+    <section class="card">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">CHI TIẾT GIAO DỊCH</span>
+                <h1 th:text="'Giao dịch #' + ${transaction.transactionId}">Giao dịch</h1>
+            </div>
+        </div>
+        <dl>
+            <dt>Số tiền</dt>
+            <dd th:text="${#numbers.formatDecimal(transaction.amount, 1, 'POINT', 0, 'COMMA')} + ' VNĐ'"></dd>
+            <dt>Thời gian</dt>
+            <dd th:text="${#temporals.format(transaction.createdAt, 'dd/MM/yyyy HH:mm')}"></dd>
+            <dt>Nội dung</dt>
+            <dd th:text="${transaction.description ?: 'Không có'}"></dd>
+            <dt>Người thực hiện</dt>
+            <dd th:text="${transaction.performedBy ?: 'Customer'}"></dd>
+        </dl>
+        <a class="back-link" th:href="@{/transactions/history#history}">Quay lại lịch sử</a>
+    </section>
+</main>
+</body>
+</html>

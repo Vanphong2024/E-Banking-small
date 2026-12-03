@@ -59,10 +59,13 @@ public Map<String, String> getReceiverName(
 
 @GetMapping("/{id}")
 public String getTransactionById(
-    @PathVariable Long id , Model model){
-transaction transaction = transactionService.getTransactionById(id);
+    @PathVariable Long id , Authentication authentication, Model model){
+User user = currentCustomer.getCustomer(authentication);
+BankAccount bankAccount = bankAccountService.findByUser(user);
+transaction transaction = transactionService.getTransactionById(id, bankAccount.getAccountId());
 model.addAttribute("transaction",transaction);
 return "transaction-detail";    }
+
 //Post : thêm trasction 
 @PostMapping("/transfer")
 public String transfer(
