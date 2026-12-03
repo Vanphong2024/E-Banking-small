@@ -3,18 +3,12 @@ package com.phong.mini_banking;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 public class PasswordGenerator {
-
-
     public static void main(String[] args) {
-
+        if (args.length != 1 || args[0].isBlank()) {
+            System.err.println("Usage: PasswordGenerator <plain-password>");
+            System.exit(1);
+        }
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-
-        String password = "123456";
-
-        String encodedPassword = encoder.encode(password);
-
-        System.out.println(encodedPassword);
+        System.out.println(encoder.encode(args[0]));
     }
-
-}    
-
+}
