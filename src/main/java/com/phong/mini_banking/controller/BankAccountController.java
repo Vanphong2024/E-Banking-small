@@ -1,23 +1,19 @@
 package com.phong.mini_banking.controller;
 import java.util.Map;
 
-import org.springframework.data.convert.ReadingConverter;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
-
-import com.phong.mini_banking.entity.BankAccount;
+import com.phong.mini_banking.dto.BankAccountCreateRequest;
 import com.phong.mini_banking.service.BankAccountService;
+import com.phong.mini_banking.entity.Role;
+import com.phong.mini_banking.repository.UserRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import com.phong.mini_banking.entity.User;
-import com.phong.mini_banking.repository.UserRepository;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 @Controller
 @RequestMapping("/bank-account")
 
@@ -40,15 +36,14 @@ model.addAttribute(
 //2: hiển thị fromt thêm tài khoanr 
 @GetMapping("/create")
 public String showCreateFrom(Model model) {
-    model.addAttribute("bankAccount",new BankAccount());
+    model.addAttribute("bankAccountRequest",new BankAccountCreateRequest());
+    model.addAttribute("customers", userRepository.findByRole(Role.CUSTOMER));
     return "bank-account-form";
 }
 // 3 sử lý thêm tài khoản 
 @PostMapping("/create")
-public String createBankAccount 
-(@ModelAttribute ("bankAccount")BankAccount bankAccount) {
-    //TODO: process POST request
-    bankAccountService.saveBankAccount(bankAccount);
+public String createBankAccount(@ModelAttribute("bankAccountRequest") BankAccountCreateRequest request) {
+    bankAccountService.openAccountForUserId(request.getUserId());
     return "redirect:/bank-account"; 
 }
 
@@ -56,11 +51,8 @@ public String createBankAccount
 // gửi yêu cầu tạo tài khoản 
 @PostMapping("/open-account/{userId}")
 public String openAccount(@PathVariable ("userId") Long userId){
-    System.out.println(">>> OPEN ACCOUNT - userId = " + userId);
-    User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
-    BankAccount bankAccount = bankAccountService.openAccount(user);
+    bankAccountService.openAccountForUserId(userId);
     return "redirect:/staff"; 
-
 }
 @GetMapping("/receiver-name")
 @ResponseBody

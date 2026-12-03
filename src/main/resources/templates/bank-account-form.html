@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tạo tài khoản ngân hàng | Mini Banking</title>
+    <link rel="stylesheet" th:href="@{/css/open-account.css}">
+</head>
+<body>
+<main class="open-account-page">
+    <h1>Tạo tài khoản ngân hàng</h1>
+    <p>Số tài khoản, số dư ban đầu và trạng thái được hệ thống thiết lập.</p>
+    <form th:action="@{/bank-account/create}" th:object="${bankAccountRequest}" method="post">
+        <input type="hidden" th:if="${_csrf != null}"
+               th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <label for="userId">Khách hàng</label>
+        <select id="userId" th:field="*{userId}" required>
+            <option value="">Chọn khách hàng</option>
+            <option th:each="customer : ${customers}" th:value="${customer.userId}"
+                    th:text="${customer.fullName + ' (' + customer.email + ')'}"></option>
+        </select>
+        <button type="submit">Lưu tài khoản</button>
+        <a th:href="@{/bank-account}">Quay lại</a>
+    </form>
+</main>
+</body>
+</html>

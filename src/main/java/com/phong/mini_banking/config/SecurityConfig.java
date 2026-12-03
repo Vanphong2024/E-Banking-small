@@ -60,8 +60,10 @@ public class SecurityConfig {
                 .requestMatchers("/staff/accounts/**").access(AuthorizationManagers.allOf(
                     AuthorityAuthorizationManager.hasRole("STAFF"),
                     AuthorityAuthorizationManager.hasAuthority("STAFF_CUSTOMER_ACCOUNT")))
-                .requestMatchers("/staff/create", "/bank-account/open-account/**")
-                    .hasAuthority("STAFF_CUSTOMER_ACCOUNT")
+                .requestMatchers("/staff/create", "/bank-account/open-account/**", "/bank-account/create")
+                    .access(AuthorizationManagers.allOf(
+                        AuthorityAuthorizationManager.hasRole("STAFF"),
+                        AuthorityAuthorizationManager.hasAuthority("STAFF_CUSTOMER_ACCOUNT")))
                 .requestMatchers("/staff/**", "/user/**", "/bank-account/**")
                     .hasRole("STAFF")
                 .anyRequest().authenticated()

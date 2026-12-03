@@ -7,6 +7,7 @@ import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.math.BigDecimal;
 
 import org.springframework.stereotype.Service;
 
@@ -31,11 +32,6 @@ public class BankAccountService {
         return bankAccountRepository.findAll();
     }
 
-    // 3. Add bank account
-    public BankAccount saveBankAccount(BankAccount bankAccount) {
-        return bankAccountRepository.save(bankAccount);
-    }
-
     // // 4. Update bank account
     // public BankAccount updateBankAccount(BankAccount bankAccount) {
     //     return bankAccountRepository.save(bankAccount);
@@ -56,9 +52,18 @@ public String gererateAccountNumber(){
     return accountNumber;
 }
 @Transactional
-public BankAccount openAccount(User user){
+public BankAccount openAccountForUserId(Long userId) {
+    if (userId == null) {
+        throw new IllegalArgumentException("Vui lòng chọn khách hàng.");
+    }
+    User user = userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng."));
+    return openAccount(user);
+}
 
-    if (user.getRole() != null && user.getRole() != Role.CUSTOMER) {
+@Transactional
+public BankAccount openAccount(User user){
+    if (user == null || (user.getRole() != null && user.getRole() != Role.CUSTOMER)) {
         throw new IllegalArgumentException("Chỉ được mở tài khoản cho khách hàng.");
     }
     if (user.getRole() == null) {
@@ -74,10 +79,12 @@ public BankAccount openAccount(User user){
 BankAccount bankAccount = new BankAccount();
 bankAccount.setAccountNumber(accountNumber);
 bankAccount.setUser(user);
+bankAccount.setBalance(BigDecimal.ZERO);
+bankAccount.setStatus("ACTIVE");
 
 //Đồng bồ quan hệ giữa User và BankAccount
 user.setBankAccount(bankAccount);
-return saveBankAccount(bankAccount);
+return bankAccountRepository.save(bankAccount);
 
 
 }
