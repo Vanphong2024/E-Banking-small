@@ -56,6 +56,7 @@
             </div>
 
             <form th:action="@{/transactions/transfer}" method="post">
+                <input type="hidden" name="requestId" th:value="${transferRequestId}">
                 <input
                     th:if="${_csrf != null}"
                     type="hidden"
@@ -221,6 +222,14 @@
                     </tbody>
                 </table>
             </div>
+
+            <nav class="history-pagination" th:if="${historyPage.totalPages > 1}" aria-label="Phân trang lịch sử giao dịch">
+                <a th:if="${historyPage.hasPrevious()}"
+                   th:href="@{/transactions/history(page=${historyPage.number - 1})}">Giao dịch mới hơn</a>
+                <span th:text="'Trang ' + ${historyPage.number + 1} + ' / ' + ${historyPage.totalPages}"></span>
+                <a th:if="${historyPage.hasNext()}"
+                   th:href="@{/transactions/history(page=${historyPage.number + 1})}">Giao dịch cũ hơn</a>
+            </nav>
 
             <div class="history-note">
                 <span class="note-dot" aria-hidden="true"></span>

@@ -3,6 +3,8 @@ package com.phong.mini_banking.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -31,5 +33,7 @@ class TransactionServiceTest {
                 () -> service.getTransactionById(45L, 12L));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(transactionRepository).findByIdAndAccountId(45L, 12L);
+        verify(transactionRepository, never()).findById(45L);
     }
 }

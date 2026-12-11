@@ -2,6 +2,8 @@ package com.phong.mini_banking.repository;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,11 +19,13 @@ public interface TransactionRepository extends JpaRepository<transaction,Long> {
              @Param("transactionId") Long transactionId,
              @Param("accountId") Long accountId);
      Optional<transaction> findByDepositRequestId(String depositRequestId);
+     Optional<transaction> findByTransferRequestId(String transferRequestId);
      List<transaction> findBySenderAccount_AccountId(Long accountId);
 
     List<transaction> findByReceiverAccount_AccountId(Long accountId);
-    List<transaction> findBySenderAccount_AccountIdOrReceiverAccount_AccountIdOrderByCreatedAtDesc(
+    Page<transaction> findBySenderAccount_AccountIdOrReceiverAccount_AccountIdOrderByCreatedAtDesc(
         Long senderAccountId,
-        Long receiverAccountId);    
+        Long receiverAccountId,
+        Pageable pageable);
 
 }
