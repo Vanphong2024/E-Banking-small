@@ -2,6 +2,9 @@ package com.phong.mini_banking.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -20,8 +23,9 @@ class UserServiceTest {
         UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
         PasswordEncoder passwordEncoder = org.mockito.Mockito.mock(PasswordEncoder.class);
         when(userRepository.findByNormalizedEmail("customer@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("customer")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("secret")).thenReturn("encoded-secret");
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CustomerCreateRequest request = new CustomerCreateRequest();
         request.setUsername("customer");
@@ -35,5 +39,47 @@ class UserServiceTest {
         assertEquals(Role.CUSTOMER, created.getRole());
         assertEquals("customer@example.com", created.getEmail());
         assertEquals("encoded-secret", created.getPassword());
+    }
+
+    @Test
+    void duplicateUsernameIsRejectedBeforePasswordEncodingOrSaving() {
+        UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
+        PasswordEncoder passwordEncoder = org.mockito.Mockito.mock(PasswordEncoder.class);
+        when(userRepository.findByNormalizedEmail("customer@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("taken")).thenReturn(Optional.of(new User()));
+
+        CustomerCreateRequest request = new CustomerCreateRequest();
+        request.setUsername("taken");
+        request.setFullName("Test Customer");
+        request.setEmail("customer@example.com");
+        request.setPassword("secret");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new UserService(userRepository, passwordEncoder).createUser(request));
+
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+        verify(passwordEncoder, never()).encode("secret");
+    }
+
+    @Test
+    void updatingProfilePreservesExistingEncodedPassword() {
+        UserRepository userRepository = org.mockito.Mockito.mock(UserRepository.class);
+        PasswordEncoder passwordEncoder = org.mockito.Mockito.mock(PasswordEncoder.class);
+        User existing = new User();
+        existing.setUserId(4L);
+        existing.setPassword("$2a$existing-encoded");
+        User submitted = new User();
+        submitted.setUserId(4L);
+        submitted.setPassword("$2a$existing-encoded");
+        submitted.setUsername("customer");
+        submitted.setFullName("Updated Name");
+        submitted.setEmail("customer@example.com");
+        when(userRepository.findById(4L)).thenReturn(Optional.of(existing));
+        when(userRepository.save(existing)).thenReturn(existing);
+
+        User updated = new UserService(userRepository, passwordEncoder).updateUser(submitted);
+
+        assertEquals("$2a$existing-encoded", updated.getPassword());
+        verify(passwordEncoder, never()).encode(any(String.class));
     }
 }

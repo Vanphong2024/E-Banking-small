@@ -7,6 +7,10 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 
 @Controller
@@ -20,9 +24,23 @@ public class UserController {
 
     // List User
     @GetMapping
-    public String getAllUsers(Model model) {
-        var users = userService.getAllUsers();
+    public String getAllUsers(Model model, @RequestParam(defaultValue = "0") int page,
+                              @RequestParam(defaultValue = "") String search,
+                              @RequestParam(defaultValue = "all") String status) {
+        if (page < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số trang không hợp lệ.");
+        }
+        if (!java.util.Set.of("all", "ACTIVE", "LOCKED", "PENDING").contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bộ lọc trạng thái không hợp lệ.");
+        }
+        Page<User> usersPage = userService.getAllUsers(search, status,
+                PageRequest.of(page, 10, org.springframework.data.domain.Sort.by("userId").ascending()));
+        var users = usersPage.getContent();
         model.addAttribute("users", users);
+        model.addAttribute("usersPage", usersPage);
+        model.addAttribute("usersPageCount", Math.max(1, usersPage.getTotalPages()));
+        model.addAttribute("search", search);
+        model.addAttribute("status", status);
         java.util.Map<Long, String> depositRequestIds = new java.util.HashMap<>();
         for (User user : users) {
             if (user.getBankAccount() != null) {

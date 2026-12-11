@@ -1,9 +1,11 @@
 package com.phong.mini_banking.service;
 import com.phong.mini_banking.entity.*;
 import com.phong.mini_banking.dto.CustomerCreateRequest;
-import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -19,8 +21,9 @@ public UserService(UserRepository userRepository, PasswordEncoder passwordEncode
     this.passwordEncoder = passwordEncoder;
 }
  // list  user
- public List<User> getAllUsers(){
-    return userRepository.findAll();
+ public Page<User> getAllUsers(String search, String status, Pageable pageable){
+    return userRepository.findCustomers(Role.CUSTOMER, search == null ? "" : search.strip(),
+            status == null ? "all" : status, pageable);
  }
     // find user theo id 
     public Optional<User> getUsersById(Long id){
@@ -40,21 +43,46 @@ public User createUser(CustomerCreateRequest request) {
          || request.getPassword() == null || request.getPassword().isBlank()) {
      throw new IllegalArgumentException("Vui lòng nhập đầy đủ thông tin khách hàng.");
  }
+ String username = request.getUsername().strip();
+ if (userRepository.findByUsername(username).isPresent()) {
+     throw new IllegalArgumentException("Tên đăng nhập khách hàng đã tồn tại.");
+ }
  User user = new User();
- user.setUsername(request.getUsername().strip());
+ user.setUsername(username);
  user.setFullName(request.getFullName().strip());
  user.setEmail(email);
  user.setRole(Role.CUSTOMER);
  String encodedPassword = passwordEncoder.encode(request.getPassword());
 user.setPassword(encodedPassword);
-return userRepository.save(user);
+try {
+    return userRepository.saveAndFlush(user);
+} catch (DataIntegrityViolationException exception) {
+    throw new IllegalArgumentException(
+            "Tên đăng nhập hoặc email vừa được sử dụng. Vui lòng kiểm tra lại.",
+            exception);
+}
 }
 //update user 
 public User updateUser(User user){
-    String endcodePassword = passwordEncoder.encode(user.getPassword ());
-    user.setPassword(endcodePassword);
-    return userRepository.save(user);
+    if (user == null || user.getUserId() == null) {
+        throw new IllegalArgumentException("Không tìm thấy khách hàng cần cập nhật.");
+    }
+    User existing = userRepository.findById(user.getUserId())
+            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng cần cập nhật."));
+    existing.setUsername(user.getUsername());
+    existing.setFullName(user.getFullName());
+    existing.setEmail(user.getEmail());
+    return userRepository.save(existing);
+}
 
+public User changePassword(Long userId, String newPassword) {
+    if (newPassword == null || newPassword.isBlank()) {
+        throw new IllegalArgumentException("Mật khẩu mới không được để trống.");
+    }
+    User user = userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng."));
+    user.setPassword(passwordEncoder.encode(newPassword));
+    return userRepository.save(user);
 }
 //delet user 
 public void deleteUser(Long id ){

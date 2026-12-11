@@ -45,7 +45,7 @@
             <div class="summary-icon" aria-hidden="true">👥</div>
             <div>
                 <span>Tổng khách hàng</span>
-                <strong th:text="${#lists.size(users)}">0</strong>
+                <strong th:text="${usersPage.totalElements}">0</strong>
             </div>
         </div>
         <div>
@@ -61,21 +61,24 @@
             </div>
         </div>
 
-        <div class="customer-toolbar" id="customer-tools" hidden>
+        <form class="customer-toolbar" id="customer-tools" method="get" th:action="@{/staff}">
             <div class="customer-search">
                 <label for="customer-search">Tìm khách hàng</label>
-                <input id="customer-search" type="search" placeholder="Tên, email, tên đăng nhập, số tài khoản hoặc ID" autocomplete="off">
+                <input id="customer-search" name="search" type="search"
+                       placeholder="Tên, email, tên đăng nhập, số tài khoản hoặc ID"
+                       th:value="${search}" autocomplete="off">
             </div>
             <div>
                 <label for="customer-status">Trạng thái tài khoản</label>
-                <select id="customer-status">
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="ACTIVE">Đã mở</option>
-                    <option value="LOCKED">Đã khóa</option>
-                    <option value="PENDING">Chưa mở</option>
+                <select id="customer-status" name="status">
+                    <option value="all" th:selected="${status == 'all'}">Tất cả trạng thái</option>
+                    <option value="ACTIVE" th:selected="${status == 'ACTIVE'}">Đã mở</option>
+                    <option value="LOCKED" th:selected="${status == 'LOCKED'}">Đã khóa</option>
+                    <option value="PENDING" th:selected="${status == 'PENDING'}">Chưa mở</option>
                 </select>
             </div>
-        </div>
+            <button type="submit" class="btn btn-small">Lọc</button>
+        </form>
 
         <div class="table-wrapper">
             <table>
@@ -151,22 +154,25 @@
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(users)}">
-                    <td colspan="7" class="empty-state">
+                    <td colspan="7" class="empty-state"
+                        th:text="${usersPage.totalElements == 0 and search.isEmpty() and status == 'all'
+                            ? 'Chưa có khách hàng trong hệ thống.'
+                            : 'Không tìm thấy khách hàng phù hợp. Hãy thử từ khóa hoặc trạng thái khác.'}">
                         Chưa có khách hàng trong hệ thống.
                     </td>
-                </tr>
-                <tr id="customer-no-results" hidden>
-                    <td colspan="7" class="empty-state">Không tìm thấy khách hàng phù hợp. Hãy thử từ khóa hoặc trạng thái khác.</td>
                 </tr>
                 </tbody>
             </table>
         </div>
-        <div class="customer-pagination" id="customer-pagination" hidden>
-            <p id="customer-result-count" role="status" aria-live="polite"></p>
+        <div class="customer-pagination" id="customer-pagination">
+            <p id="customer-result-count" role="status" aria-live="polite"
+               th:text="'Hiển thị ' + ${users.size()} + ' / ' + ${usersPage.totalElements} + ' khách hàng'"></p>
             <nav aria-label="Phân trang khách hàng">
-                <button type="button" class="btn btn-logout" id="customer-prev">Trước</button>
-                <span id="customer-page"></span>
-                <button type="button" class="btn btn-logout" id="customer-next">Sau</button>
+                <a th:if="${usersPage.hasPrevious()}" class="btn btn-logout"
+                   th:href="@{/staff(page=${usersPage.number - 1}, search=${search}, status=${status})}">Trước</a>
+                <span th:text="'Trang ' + ${usersPage.number + 1} + ' / ' + ${usersPageCount}"></span>
+                <a th:if="${usersPage.hasNext()}" class="btn btn-logout"
+                   th:href="@{/staff(page=${usersPage.number + 1}, search=${search}, status=${status})}">Sau</a>
             </nav>
         </div>
     </section>
