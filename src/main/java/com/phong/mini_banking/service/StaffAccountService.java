@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Objects;
 
 @Service
 public class StaffAccountService {
@@ -60,6 +61,22 @@ public class StaffAccountService {
         deposit.setPerformedBy(staffEmail);
         deposit.setDepositRequestId(requestId);
         transactions.save(deposit);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean resolveDuplicateDeposit(Long accountId, BigDecimal amount, String requestId,
+                                           String staffEmail) {
+        var previous = transactions.findByDepositRequestId(requestId);
+        if (previous.isEmpty()) {
+            return false;
+        }
+        transaction recorded = previous.get();
+        if (!Objects.equals(recorded.getReceiverAccount().getAccountId(), accountId)
+                || recorded.getAmount().compareTo(amount) != 0
+                || !Objects.equals(staffEmail, recorded.getPerformedBy())) {
+            throw new IllegalArgumentException("Mã yêu cầu đã được sử dụng cho giao dịch khác.");
+        }
+        return true;
     }
 
     @Transactional

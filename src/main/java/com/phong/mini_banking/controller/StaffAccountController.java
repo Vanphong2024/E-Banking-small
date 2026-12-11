@@ -4,6 +4,7 @@ import com.phong.mini_banking.service.StaffAccountService;
 import java.math.BigDecimal;
 import java.security.Principal;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -25,6 +26,20 @@ public class StaffAccountController {
             flash.addFlashAttribute("error", "Vui lòng nhập số tiền nạp hợp lệ bằng VNĐ.");
         } catch (IllegalArgumentException exception) {
             flash.addFlashAttribute("error", exception.getMessage());
+        } catch (DataIntegrityViolationException exception) {
+            try {
+                if (service.resolveDuplicateDeposit(
+                        id, new BigDecimal(amount.replace(".", "")), requestId, staff.getName())) {
+                    flash.addFlashAttribute("success",
+                            "Yêu cầu nạp tiền này đã được xử lý trước đó; số dư không bị cộng lặp.");
+                    return "redirect:/staff";
+                }
+            } catch (IllegalArgumentException conflict) {
+                flash.addFlashAttribute("error", conflict.getMessage());
+                return "redirect:/staff";
+            }
+            flash.addFlashAttribute("error",
+                    "Không thể ghi nhận yêu cầu nạp tiền. Vui lòng tải lại trang và kiểm tra lịch sử.");
         } catch (DataAccessException exception) {
             flash.addFlashAttribute("error", "Không thể ghi nhận giao dịch. Vui lòng kiểm tra số dư và tải lại trang trước khi thử lại.");
         }

@@ -24,10 +24,10 @@ class BankAccountServiceTest {
         User customer = new User();
         customer.setUserId(12L);
         customer.setRole(Role.CUSTOMER);
-        when(userRepository.findById(12L)).thenReturn(Optional.of(customer));
+        when(userRepository.findLockedById(12L)).thenReturn(Optional.of(customer));
         when(bankAccountRepository.findByUser(customer)).thenReturn(Optional.empty());
         when(bankAccountRepository.existsByAccountNumber(anyString())).thenReturn(false);
-        when(bankAccountRepository.save(any(BankAccount.class)))
+        when(bankAccountRepository.saveAndFlush(any(BankAccount.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         BankAccount account = new BankAccountService(bankAccountRepository, userRepository)

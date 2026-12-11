@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.dao.DataAccessException;
 @Controller
 @RequestMapping("/bank-account")
 
@@ -42,17 +44,34 @@ public String showCreateFrom(Model model) {
 }
 // 3 sử lý thêm tài khoản 
 @PostMapping("/create")
-public String createBankAccount(@ModelAttribute("bankAccountRequest") BankAccountCreateRequest request) {
-    bankAccountService.openAccountForUserId(request.getUserId());
-    return "redirect:/bank-account"; 
+public String createBankAccount(@ModelAttribute("bankAccountRequest") BankAccountCreateRequest request,
+                                RedirectAttributes flash) {
+    try {
+        bankAccountService.openAccountForUserId(request.getUserId());
+        return "redirect:/bank-account";
+    } catch (IllegalArgumentException | IllegalStateException exception) {
+        flash.addFlashAttribute("error", exception.getMessage());
+        return "redirect:/bank-account/create";
+    } catch (DataAccessException exception) {
+        flash.addFlashAttribute("error", "Không thể mở tài khoản. Vui lòng tải lại và thử lại.");
+        return "redirect:/bank-account/create";
+    }
 }
 
 
 // gửi yêu cầu tạo tài khoản 
 @PostMapping("/open-account/{userId}")
-public String openAccount(@PathVariable ("userId") Long userId){
-    bankAccountService.openAccountForUserId(userId);
-    return "redirect:/staff"; 
+public String openAccount(@PathVariable ("userId") Long userId, RedirectAttributes flash){
+    try {
+        bankAccountService.openAccountForUserId(userId);
+        return "redirect:/staff";
+    } catch (IllegalArgumentException | IllegalStateException exception) {
+        flash.addFlashAttribute("error", exception.getMessage());
+        return "redirect:/staff";
+    } catch (DataAccessException exception) {
+        flash.addFlashAttribute("error", "Không thể mở tài khoản. Vui lòng tải lại và thử lại.");
+        return "redirect:/staff";
+    }
 }
 @GetMapping("/receiver-name")
 @ResponseBody

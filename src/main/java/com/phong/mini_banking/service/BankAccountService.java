@@ -6,6 +6,7 @@ import com.phong.mini_banking.entity.User;
 import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 import java.util.List;
 import java.math.BigDecimal;
 
@@ -56,13 +57,13 @@ public BankAccount openAccountForUserId(Long userId) {
     if (userId == null) {
         throw new IllegalArgumentException("Vui lòng chọn khách hàng.");
     }
-    User user = userRepository.findById(userId)
+    User user = userRepository.findLockedById(userId)
             .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng."));
     return openAccount(user);
 }
 
 @Transactional
-public BankAccount openAccount(User user){
+private BankAccount openAccount(User user){
     if (user == null || (user.getRole() != null && user.getRole() != Role.CUSTOMER)) {
         throw new IllegalArgumentException("Chỉ được mở tài khoản cho khách hàng.");
     }
@@ -82,9 +83,15 @@ bankAccount.setUser(user);
 bankAccount.setBalance(BigDecimal.ZERO);
 bankAccount.setStatus("ACTIVE");
 
-//Đồng bồ quan hệ giữa User và BankAccount
-user.setBankAccount(bankAccount);
-return bankAccountRepository.save(bankAccount);
+try {
+    BankAccount created = bankAccountRepository.saveAndFlush(bankAccount);
+    user.setBankAccount(created);
+    return created;
+} catch (DataIntegrityViolationException exception) {
+    throw new IllegalStateException(
+            "Không thể mở tài khoản do dữ liệu vừa được cập nhật hoặc số tài khoản bị trùng. Vui lòng tải lại và thử lại.",
+            exception);
+}
 
 
 }
