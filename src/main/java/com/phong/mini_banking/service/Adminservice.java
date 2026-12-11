@@ -5,6 +5,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
@@ -19,10 +20,13 @@ public class Adminservice implements UserDetailsService {
     
 private final Adminrepository adminRepository;
     private final PasswordEncoder passwordEncoder;
+private final SessionRegistry sessionRegistry;
 
-    public Adminservice(Adminrepository adminRepository, PasswordEncoder passwordEncoder) {
+public Adminservice(Adminrepository adminRepository, PasswordEncoder passwordEncoder,
+                    SessionRegistry sessionRegistry) {
         this.adminRepository = adminRepository;
         this.passwordEncoder = passwordEncoder;
+    this.sessionRegistry = sessionRegistry;
     }
 
     public List<Admin> getStaff() {
@@ -62,7 +66,19 @@ private final Adminrepository adminRepository;
                 .filter(account -> account.getRole() == Role.STAFF)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Staff"));
         staff.setStatus("ACTIVE".equals(staff.getStatus()) ? "LOCKED" : "ACTIVE");
-        return adminRepository.saveAndFlush(staff);
+        Admin updated = adminRepository.saveAndFlush(staff);
+        invalidateSessions(updated.getEmail());
+        return updated;
+    }
+
+    private void invalidateSessions(String email) {
+        for (Object principal : sessionRegistry.getAllPrincipals()) {
+            if (principal instanceof UserDetails userDetails
+                    && email.equalsIgnoreCase(userDetails.getUsername())) {
+                sessionRegistry.getAllSessions(principal, false)
+                        .forEach(session -> session.expireNow());
+            }
+        }
     }
 
     public Admin toggleCustomerAccountPermission(Long staffId) {
@@ -70,7 +86,9 @@ private final Adminrepository adminRepository;
                 .filter(account -> account.getRole() == Role.STAFF)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Staff"));
         staff.setCanManageCustomerAccounts(!staff.isCanManageCustomerAccounts());
-        return adminRepository.saveAndFlush(staff);
+        Admin updated = adminRepository.saveAndFlush(staff);
+        invalidateSessions(updated.getEmail());
+        return updated;
     }
 
     // Thêm các phương thức để quản lý Admin nếu cần thiết
@@ -96,9 +114,7 @@ private final Adminrepository adminRepository;
                         admin.isCanManageCustomerAccounts()
                                 ? "STAFF_CUSTOMER_ACCOUNT"
                                 : "STAFF_NO_CUSTOMER_ACCOUNT")
-                .disabled(!"ACTIVE".equals(admin.getStatus())
-                        || (admin.getRole() == Role.STAFF
-                                && !admin.isCanManageCustomerAccounts()))
+                .disabled(!"ACTIVE".equals(admin.getStatus()))
                 .build();
     }
 

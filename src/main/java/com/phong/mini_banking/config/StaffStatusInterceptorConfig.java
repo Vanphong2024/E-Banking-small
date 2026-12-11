@@ -1,6 +1,7 @@
 package com.phong.mini_banking.config;
 
 import com.phong.mini_banking.entity.Role;
+import com.phong.mini_banking.entity.Admin;
 import com.phong.mini_banking.repository.Adminrepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,7 +23,7 @@ public class StaffStatusInterceptorConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new StaffStatusInterceptor(admins))
-                .addPathPatterns("/staff", "/staff/**");
+                .addPathPatterns("/staff", "/staff/**", "/bank-account/**", "/user/**");
     }
 
     private static class StaffStatusInterceptor implements HandlerInterceptor {
@@ -47,20 +48,36 @@ public class StaffStatusInterceptorConfig implements WebMvcConfigurer {
                 return true;
             }
 
-            boolean active = admins.findByEmail(authentication.getName())
+            Admin staff = admins.findByEmail(authentication.getName())
                     .filter(admin -> admin.getRole() == Role.STAFF)
-                    .map(admin -> "ACTIVE".equals(admin.getStatus()))
-                    .orElse(false);
-            if (active) {
+                    .orElse(null);
+            if (staff != null && !"ACTIVE".equals(staff.getStatus())) {
+                staff = null;
+            }
+            if (staff == null) {
+                if (request.getSession(false) != null) {
+                    request.getSession(false).invalidate();
+                }
+                SecurityContextHolder.clearContext();
+                response.sendRedirect(request.getContextPath() + "/admin/login?accountLocked");
+                return false;
+            }
+
+            if (!requiresCustomerAccountPermission(request)
+                    || staff.isCanManageCustomerAccounts()) {
                 return true;
             }
 
-            if (request.getSession(false) != null) {
-                request.getSession(false).invalidate();
-            }
-            SecurityContextHolder.clearContext();
-            response.sendRedirect(request.getContextPath() + "/admin/login?accountLocked");
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return false;
+        }
+
+        private boolean requiresCustomerAccountPermission(HttpServletRequest request) {
+            String path = request.getServletPath();
+            return path.startsWith("/staff/accounts/")
+                    || "/staff/create".equals(path)
+                    || "/bank-account/create".equals(path)
+                    || path.startsWith("/bank-account/open-account/");
         }
     }
 }

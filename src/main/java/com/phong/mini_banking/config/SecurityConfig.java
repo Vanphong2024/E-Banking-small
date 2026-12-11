@@ -9,6 +9,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.web.csrf.InvalidCsrfTokenException;
@@ -50,7 +52,8 @@ public class SecurityConfig {
             HttpSecurity http,
             @Qualifier("adminAuthenticationProvider")
             AuthenticationProvider adminAuthenticationProvider,
-            Adminrepository adminRepository)
+            Adminrepository adminRepository,
+            SessionRegistry sessionRegistry)
     throws Exception{
         http
         .securityMatcher("/admin/**", "/staff/**", "/user/**", "/bank-account/**")
@@ -92,6 +95,9 @@ public class SecurityConfig {
                 .permitAll()
         )
         .authenticationProvider(adminAuthenticationProvider)
+        .sessionManagement(session -> session
+                .maximumSessions(-1)
+                .sessionRegistry(sessionRegistry))
         .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(
                 (request, response, exception) -> {
                     if (exception instanceof InvalidCsrfTokenException
@@ -124,10 +130,11 @@ public SecurityFilterChain customerSecurity(
 
     http
     .authorizeHttpRequests(auth -> auth
-        .requestMatchers("/customer/login", "/login", "/customer-login",
-                "/css/**", "/js/**", "/images/**").permitAll()
+        .requestMatchers("/customer/login", "/login", "/customer-login", "/error",
+                "/", "/css/**", "/js/**", "/images/**",
+                "/customer/session-status").permitAll()
         .requestMatchers("/ebanking", "/transactions/**", "/customer/profile").hasRole("CUSTOMER")
-        .anyRequest().permitAll()
+        .anyRequest().authenticated()
     )
     .formLogin(form -> form
         .loginPage("/customer/login")
@@ -177,5 +184,10 @@ public SecurityFilterChain customerSecurity(
     @Bean
     public HttpSessionEventPublisher httpSessionEventPublisher() {
         return new HttpSessionEventPublisher();
+    }
+
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
     }
 }
