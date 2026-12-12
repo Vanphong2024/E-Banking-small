@@ -8,10 +8,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @Service
 public class StaffAccountService {
-    private static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999999.99");
     private final BankAccountRepository accounts;
     private final TransactionRepository transactions;
     private final AccountStatusChangeRepository statusChanges;
@@ -24,9 +24,10 @@ public class StaffAccountService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('STAFF') and hasAuthority('STAFF_CUSTOMER_ACCOUNT')")
     public void deposit(Long accountId, BigDecimal amount, String requestId, String staffEmail) {
         if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0
-                || amount.compareTo(MAX_BALANCE) > 0) {
+                || amount.compareTo(BankAccountRules.MAX_BALANCE) > 0) {
             throw new IllegalArgumentException("Số tiền nạp phải là số nguyên VNĐ lớn hơn 0 và trong hạn mức số dư.");
         }
         if (requestId == null || !requestId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
@@ -36,7 +37,7 @@ public class StaffAccountService {
         BankAccount account = lockedCustomerAccount(accountId);
         var previous = transactions.findByDepositRequestId(requestId);
         if (previous.isPresent()) {
-            transaction recorded = previous.get();
+            BankTransaction recorded = previous.get();
             if (!recorded.getReceiverAccount().getAccountId().equals(accountId)
                     || recorded.getAmount().compareTo(amount) != 0
                     || !staffEmail.equals(recorded.getPerformedBy())) {
@@ -44,16 +45,14 @@ public class StaffAccountService {
             }
             return;
         }
-        if (!"ACTIVE".equals(account.getStatus())) {
-            throw new IllegalArgumentException("Tài khoản đang bị khóa hoặc chưa hoạt động, không thể nạp tiền.");
-        }
+        BankAccountRules.requireActive(account);
         BigDecimal newBalance = account.getBalance().add(amount);
-        if (newBalance.compareTo(MAX_BALANCE) > 0) {
+        if (newBalance.compareTo(BankAccountRules.MAX_BALANCE) > 0) {
             throw new IllegalArgumentException("Số dư sau khi nạp vượt hạn mức lưu trữ.");
         }
         account.setBalance(newBalance);
         accounts.saveAndFlush(account);
-        transaction deposit = new transaction();
+        BankTransaction deposit = new BankTransaction();
         deposit.setAmount(amount);
         deposit.setReceiverAccount(account);
         deposit.setCreatedAt(LocalDateTime.now());
@@ -70,7 +69,7 @@ public class StaffAccountService {
         if (previous.isEmpty()) {
             return false;
         }
-        transaction recorded = previous.get();
+        BankTransaction recorded = previous.get();
         if (!Objects.equals(recorded.getReceiverAccount().getAccountId(), accountId)
                 || recorded.getAmount().compareTo(amount) != 0
                 || !Objects.equals(staffEmail, recorded.getPerformedBy())) {
@@ -80,8 +79,9 @@ public class StaffAccountService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('STAFF') and hasAuthority('STAFF_CUSTOMER_ACCOUNT')")
     public void setStatus(Long accountId, String status, String staffEmail) {
-        if (!"ACTIVE".equals(status) && !"LOCKED".equals(status)) {
+        if (!BankAccountRules.isSupportedStatus(status)) {
             throw new IllegalArgumentException("Trạng thái tài khoản không hợp lệ.");
         }
         requireActor(staffEmail);

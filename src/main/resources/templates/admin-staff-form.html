@@ -10,7 +10,7 @@
 <main class="staff-form">
     <a th:href="@{/admin/staff}">Quay lại danh sách Staff</a>
     <h1>Tạo tài khoản Staff</h1>
-    <p>Tài khoản mới chưa có quyền và chưa thể đăng nhập cho đến khi Admin cấp quyền.</p>
+    <p>Tài khoản có thể đăng nhập khi ở trạng thái ACTIVE. Quyền quản lý tài khoản khách hàng được cấp riêng.</p>
 
     <div class="form-error" th:if="${error}" th:text="${error}"></div>
     <div class="form-error" th:if="${param.csrfError}">

@@ -136,9 +136,9 @@
                                     <input type="text" th:id="'deposit-' + ${user.bankAccount.accountId}" name="amount"
                                            inputmode="numeric" pattern="[0-9.]*" required
                                            placeholder="Ví dụ: 100.000" autocomplete="off"
-                                           oninput="formatVndInput(this)"
-                                           onkeyup="formatVndInput(this)"
-                                           onchange="formatVndInput(this)">
+                                           oninput="window.formatVndInput(this)"
+                                           onkeyup="window.formatVndInput(this)"
+                                           onchange="window.formatVndInput(this)">
                                     <small>Chỉ xác nhận sau khi đã nhận đủ tiền tại quầy.</small>
                                     <button type="submit" class="btn btn-small">Xác nhận nạp</button>
                                 </form>
@@ -177,6 +177,7 @@
         </div>
     </section>
 </main>
-<script th:src="@{/js/staff.js(v=5)}"></script>
+<script th:src="@{/js/money-input.js(v=1)}"></script>
+<script th:src="@{/js/staff.js(v=6)}"></script>
 </body>
 </html>

@@ -9,6 +9,9 @@ import java.util.Optional;
 import com.phong.mini_banking.entity.Admin;
 import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.repository.Adminrepository;
+import com.phong.mini_banking.repository.StaffAuditLogRepository;
+import com.phong.mini_banking.entity.StaffAuditLog;
+import static org.mockito.ArgumentMatchers.any;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
@@ -21,18 +24,23 @@ class AdminserviceTest {
         Adminrepository repository = org.mockito.Mockito.mock(Adminrepository.class);
         PasswordEncoder passwordEncoder = org.mockito.Mockito.mock(PasswordEncoder.class);
         SessionRegistry sessionRegistry = org.mockito.Mockito.mock(SessionRegistry.class);
+        StaffAuditLogRepository auditLogRepository = mock(StaffAuditLogRepository.class);
         Admin staff = new Admin();
         staff.setEmail("staff@example.com");
         staff.setPassword("encoded-password");
         staff.setRole(Role.STAFF);
         staff.setStatus("ACTIVE");
         staff.setCanManageCustomerAccounts(false);
-        when(repository.findByEmail("staff@example.com")).thenReturn(Optional.of(staff));
+        when(repository.findByNormalizedEmail("staff@example.com")).thenReturn(Optional.of(staff));
 
-        UserDetails user = new Adminservice(repository, passwordEncoder, sessionRegistry)
-                .loadUserByUsername("staff@example.com");
+        UserDetails user = new Adminservice(repository, passwordEncoder, sessionRegistry, auditLogRepository)
+                .loadUserByUsername(" STAFF@Example.com ");
 
         assertTrue(user.isEnabled());
+        assertTrue(user.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_STAFF".equals(authority.getAuthority())));
+        assertTrue(user.getAuthorities().stream()
+                .anyMatch(authority -> "STAFF_NO_CUSTOMER_ACCOUNT".equals(authority.getAuthority())));
     }
 
     @Test
@@ -40,6 +48,7 @@ class AdminserviceTest {
         Adminrepository repository = mock(Adminrepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         SessionRegistry sessionRegistry = mock(SessionRegistry.class);
+        StaffAuditLogRepository auditLogRepository = mock(StaffAuditLogRepository.class);
         Admin staff = new Admin();
         staff.setEmail("staff@example.com");
         staff.setRole(Role.STAFF);
@@ -52,10 +61,29 @@ class AdminserviceTest {
         when(sessionRegistry.getAllPrincipals()).thenReturn(List.of(principal));
         when(sessionRegistry.getAllSessions(principal, false)).thenReturn(List.of(session));
 
-        new Adminservice(repository, passwordEncoder, sessionRegistry)
-                .toggleCustomerAccountPermission(7L);
+        new Adminservice(repository, passwordEncoder, sessionRegistry, auditLogRepository)
+                .toggleCustomerAccountPermission(7L, "admin@example.com");
 
         verify(session).expireNow();
+        verify(auditLogRepository).save(any(StaffAuditLog.class));
         assertTrue(staff.isCanManageCustomerAccounts());
+    }
+
+    @Test
+    void lockedStaffCannotAuthenticateEvenWhenPermissionIsEnabled() {
+        Adminrepository repository = mock(Adminrepository.class);
+        Admin staff = new Admin();
+        staff.setEmail("staff@example.com");
+        staff.setPassword("encoded-password");
+        staff.setRole(Role.STAFF);
+        staff.setStatus("LOCKED");
+        staff.setCanManageCustomerAccounts(true);
+        when(repository.findByNormalizedEmail("staff@example.com")).thenReturn(Optional.of(staff));
+
+        UserDetails user = new Adminservice(repository, mock(PasswordEncoder.class),
+                mock(SessionRegistry.class), mock(StaffAuditLogRepository.class))
+                .loadUserByUsername("staff@example.com");
+
+        org.junit.jupiter.api.Assertions.assertFalse(user.isEnabled());
     }
 }

@@ -1,8 +1,9 @@
 package com.phong.mini_banking.service;
 import com.phong.mini_banking.entity.*;
 import com.phong.mini_banking.dto.CustomerCreateRequest;
+import com.phong.mini_banking.dto.CustomerUpdateRequest;
+import com.phong.mini_banking.dto.CustomerResponse;
 import java.util.Optional;
-import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.phong.mini_banking.repository.UserRepository;
+import com.phong.mini_banking.util.EmailNormalizer;
 
 @Service 
 public class UserService {  
@@ -26,36 +28,41 @@ public UserService(UserRepository userRepository, PasswordEncoder passwordEncode
             status == null ? "all" : status, pageable);
  }
     // find user theo id 
-    public Optional<User> getUsersById(Long id){
-        return userRepository.findById(id);
+    public Optional<CustomerResponse> getUsersById(Long id){
+            return userRepository.findById(id).map(CustomerResponse::new);
     }
 
-public User createUser(CustomerCreateRequest request) {
+    public CustomerResponse createUser(CustomerCreateRequest request) {
  if (request == null) {
      throw new IllegalArgumentException("Thông tin khách hàng không hợp lệ.");
- }
- String email = normalizeEmail(request.getEmail());
- if (userRepository.findByNormalizedEmail(email).isPresent()) {
-     throw new IllegalArgumentException("Email khách hàng đã tồn tại.");
  }
  if (request.getUsername() == null || request.getUsername().isBlank()
          || request.getFullName() == null || request.getFullName().isBlank()
          || request.getPassword() == null || request.getPassword().isBlank()) {
      throw new IllegalArgumentException("Vui lòng nhập đầy đủ thông tin khách hàng.");
  }
+ String email = EmailNormalizer.normalize(request.getEmail());
  String username = request.getUsername().strip();
+ String fullName = request.getFullName().strip();
+ String password = request.getPassword();
+ if (username.length() > 100 || fullName.length() > 100 || email.length() > 255 || password.length() > 72) {
+     throw new IllegalArgumentException("Thông tin khách hàng vượt quá độ dài cho phép.");
+ }
+ if (userRepository.findByNormalizedEmail(email).isPresent()) {
+     throw new IllegalArgumentException("Email khách hàng đã tồn tại.");
+ }
  if (userRepository.findByUsername(username).isPresent()) {
      throw new IllegalArgumentException("Tên đăng nhập khách hàng đã tồn tại.");
  }
  User user = new User();
  user.setUsername(username);
- user.setFullName(request.getFullName().strip());
+ user.setFullName(fullName);
  user.setEmail(email);
  user.setRole(Role.CUSTOMER);
- String encodedPassword = passwordEncoder.encode(request.getPassword());
+ String encodedPassword = passwordEncoder.encode(password);
 user.setPassword(encodedPassword);
 try {
-    return userRepository.saveAndFlush(user);
+    return new CustomerResponse(userRepository.saveAndFlush(user));
 } catch (DataIntegrityViolationException exception) {
     throw new IllegalArgumentException(
             "Tên đăng nhập hoặc email vừa được sử dụng. Vui lòng kiểm tra lại.",
@@ -63,16 +70,32 @@ try {
 }
 }
 //update user 
-public User updateUser(User user){
-    if (user == null || user.getUserId() == null) {
+public CustomerResponse updateUser(Long userId, CustomerUpdateRequest request){
+    if (userId == null || request == null) {
         throw new IllegalArgumentException("Không tìm thấy khách hàng cần cập nhật.");
     }
-    User existing = userRepository.findById(user.getUserId())
+    String username = request.getUsername() == null ? "" : request.getUsername().strip();
+    String fullName = request.getFullName() == null ? "" : request.getFullName().strip();
+    String email = EmailNormalizer.normalize(request.getEmail());
+    if (username.isBlank() || fullName.isBlank()) {
+        throw new IllegalArgumentException("Tên đăng nhập và họ tên không được để trống.");
+    }
+    if (username.length() > 100 || fullName.length() > 100 || email.length() > 255) {
+        throw new IllegalArgumentException("Thông tin khách hàng vượt quá độ dài cho phép.");
+    }
+
+    User existing = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng cần cập nhật."));
-    existing.setUsername(user.getUsername());
-    existing.setFullName(user.getFullName());
-    existing.setEmail(user.getEmail());
-    return userRepository.save(existing);
+    userRepository.findByUsername(username)
+            .filter(other -> !other.getUserId().equals(userId))
+            .ifPresent(other -> { throw new IllegalArgumentException("Tên đăng nhập khách hàng đã tồn tại."); });
+    userRepository.findByNormalizedEmail(email)
+            .filter(other -> !other.getUserId().equals(userId))
+            .ifPresent(other -> { throw new IllegalArgumentException("Email khách hàng đã tồn tại."); });
+    existing.setUsername(username);
+    existing.setFullName(fullName);
+    existing.setEmail(email);
+    return new CustomerResponse(userRepository.save(existing));
 }
 
 public User changePassword(Long userId, String newPassword) {
@@ -89,10 +112,4 @@ public void deleteUser(Long id ){
     userRepository.deleteById(id);
 }
 
-private String normalizeEmail(String email) {
-    if (email == null || email.strip().isEmpty()) {
-        throw new IllegalArgumentException("Vui lòng nhập email khách hàng.");
-    }
-    return email.strip().toLowerCase(Locale.ROOT);
-}
 }

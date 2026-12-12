@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
 import com.phong.mini_banking.dto.CustomerCreateRequest;
+import com.phong.mini_banking.dto.CustomerUpdateRequest;
+import com.phong.mini_banking.dto.CustomerResponse;
 import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.entity.User;
 import com.phong.mini_banking.repository.UserRepository;
@@ -33,12 +36,13 @@ class UserServiceTest {
         request.setEmail(" Customer@Example.com ");
         request.setPassword("secret");
 
-        User created = new UserService(userRepository, passwordEncoder).createUser(request);
+        CustomerResponse created = new UserService(userRepository, passwordEncoder).createUser(request);
 
         assertNull(created.getUserId());
-        assertEquals(Role.CUSTOMER, created.getRole());
+        assertEquals("customer", created.getUsername());
         assertEquals("customer@example.com", created.getEmail());
-        assertEquals("encoded-secret", created.getPassword());
+        verify(userRepository).saveAndFlush(argThat(user -> user.getRole() == Role.CUSTOMER
+                && "encoded-secret".equals(user.getPassword())));
     }
 
     @Test
@@ -77,9 +81,17 @@ class UserServiceTest {
         when(userRepository.findById(4L)).thenReturn(Optional.of(existing));
         when(userRepository.save(existing)).thenReturn(existing);
 
-        User updated = new UserService(userRepository, passwordEncoder).updateUser(submitted);
+        CustomerUpdateRequest request = new CustomerUpdateRequest();
+        request.setUsername("customer");
+        request.setFullName("Updated Name");
+        request.setEmail("customer@example.com");
+        when(userRepository.findByUsername("customer")).thenReturn(Optional.of(existing));
+        when(userRepository.findByNormalizedEmail("customer@example.com")).thenReturn(Optional.of(existing));
 
-        assertEquals("$2a$existing-encoded", updated.getPassword());
+        CustomerResponse updated = new UserService(userRepository, passwordEncoder).updateUser(4L, request);
+
+        assertEquals("Updated Name", updated.getFullName());
+        assertEquals("$2a$existing-encoded", existing.getPassword());
         verify(passwordEncoder, never()).encode(any(String.class));
     }
 }

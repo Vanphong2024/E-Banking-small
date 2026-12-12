@@ -42,7 +42,6 @@ public class CustomerAccountAccessConfig implements WebMvcConfigurer {
         @Override
         public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
                 throws Exception {
-            var session = request.getSession(false);
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             boolean isCustomer = authentication != null
                     && authentication.isAuthenticated()

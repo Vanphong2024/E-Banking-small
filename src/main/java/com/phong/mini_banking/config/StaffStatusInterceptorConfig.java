@@ -3,6 +3,7 @@ package com.phong.mini_banking.config;
 import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.entity.Admin;
 import com.phong.mini_banking.repository.Adminrepository;
+import com.phong.mini_banking.util.EmailNormalizer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Configuration;
@@ -48,7 +49,7 @@ public class StaffStatusInterceptorConfig implements WebMvcConfigurer {
                 return true;
             }
 
-            Admin staff = admins.findByEmail(authentication.getName())
+            Admin staff = admins.findByNormalizedEmail(EmailNormalizer.normalize(authentication.getName()))
                     .filter(admin -> admin.getRole() == Role.STAFF)
                     .orElse(null);
             if (staff != null && !"ACTIVE".equals(staff.getStatus())) {

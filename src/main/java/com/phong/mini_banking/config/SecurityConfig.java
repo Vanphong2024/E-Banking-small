@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -24,9 +25,11 @@ import com.phong.mini_banking.service.Adminservice;
 import com.phong.mini_banking.service.CustomerUserDetailsService;
 import com.phong.mini_banking.repository.Adminrepository;
 import com.phong.mini_banking.entity.Role;
+import com.phong.mini_banking.util.EmailNormalizer;
 
 @Configuration
 @EnableWebSecurity 
+@EnableMethodSecurity
 public class SecurityConfig {
     @Bean
     public AuthenticationProvider adminAuthenticationProvider(
@@ -84,8 +87,8 @@ public class SecurityConfig {
                 })
                 .failureHandler((request, response, exception) -> {
                     String email = request.getParameter("email");
-                    boolean lockedStaff = email != null
-                            && adminRepository.findByEmail(email.trim())
+                    boolean lockedStaff = email != null && !email.isBlank()
+                            && adminRepository.findByNormalizedEmail(EmailNormalizer.normalize(email))
                                     .filter(admin -> admin.getRole() == Role.STAFF)
                                     .map(admin -> "LOCKED".equals(admin.getStatus()))
                                     .orElse(false);

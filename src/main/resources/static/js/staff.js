@@ -1,15 +1,3 @@
-const formatVnd = (value) => {
-    const digits = value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-};
-
-function formatVndInput(input) {
-    const formatted = formatVnd(input.value);
-    if (input.value !== formatted) {
-        input.value = formatted;
-    }
-}
-
 document.querySelectorAll('.deposit-form').forEach((form) => {
     const amountInput = form.elements.amount;
 
@@ -18,7 +6,7 @@ document.querySelectorAll('.deposit-form').forEach((form) => {
         const amount = Number(rawAmount);
         if (!window.confirm(`Xác nhận đã nhận và nạp ${amount.toLocaleString('vi-VN')} VNĐ cho ${form.dataset.customer}?`)) {
             event.preventDefault();
-            amountInput.value = formatVnd(rawAmount);
+            amountInput.value = window.formatVnd(rawAmount);
             return;
         }
         amountInput.value = rawAmount;

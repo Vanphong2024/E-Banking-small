@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import com.phong.mini_banking.entity.User;
 import com.phong.mini_banking.repository.UserRepository;
+import com.phong.mini_banking.util.EmailNormalizer;
 
 @Service
 public class CurrentCustomerService {
@@ -22,7 +23,13 @@ public class CurrentCustomerService {
             throw new UsernameNotFoundException("Customer chưa đăng nhập");
         }
 
-        return userRepository.findByNormalizedEmail(authentication.getName().strip().toLowerCase())
+        String normalizedEmail;
+        try {
+            normalizedEmail = EmailNormalizer.normalize(authentication.getName());
+        } catch (IllegalArgumentException exception) {
+            throw new UsernameNotFoundException("Không tìm thấy Customer đang đăng nhập");
+        }
+        return userRepository.findByNormalizedEmail(normalizedEmail)
                 .orElseThrow(() -> new UsernameNotFoundException(
                         "Không tìm thấy Customer đang đăng nhập"));
     }

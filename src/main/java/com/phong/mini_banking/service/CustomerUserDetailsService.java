@@ -1,7 +1,5 @@
 package com.phong.mini_banking.service;
 
-import java.util.Locale;
-
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -10,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.phong.mini_banking.entity.User;
 import com.phong.mini_banking.repository.BankAccountRepository;
 import com.phong.mini_banking.repository.UserRepository;
+import com.phong.mini_banking.util.EmailNormalizer;
 
 @Service
 public class CustomerUserDetailsService implements UserDetailsService {
@@ -25,8 +24,13 @@ public class CustomerUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) {
-        User customer = userRepository
-                .findByNormalizedEmail(email.strip().toLowerCase(Locale.ROOT))
+        String normalizedEmail;
+        try {
+            normalizedEmail = EmailNormalizer.normalize(email);
+        } catch (IllegalArgumentException exception) {
+            throw new UsernameNotFoundException("Customer không tồn tại");
+        }
+        User customer = userRepository.findByNormalizedEmail(normalizedEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("Customer không tồn tại"));
 
         if (customer.getRole() != com.phong.mini_banking.entity.Role.CUSTOMER) {

@@ -11,6 +11,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 
 @Controller
@@ -51,16 +53,6 @@ public class UserController {
         return "staff";
     }
 
-    // Find User theo ID
-    @GetMapping("/{id}")
-    public String getUserById(@PathVariable Long id, Model model) {
-
-        Optional<User> user = userService.getUsersById(id);
-
-        model.addAttribute("User", user);
-
-        return "redirect:/staff";
-    }
 @GetMapping("/create")
 public String showCreateFrom(Model model) {
 model.addAttribute("customer",new CustomerCreateRequest());
@@ -69,7 +61,14 @@ return "staff-form";
 }
     // Add User
     @PostMapping ("/create")
-    public String createUser(@ModelAttribute("customer") CustomerCreateRequest customer, Model model) {
+    @PreAuthorize("hasRole('STAFF') and hasAuthority('STAFF_CUSTOMER_ACCOUNT')")
+    public String createUser(@Valid @ModelAttribute("customer") CustomerCreateRequest customer,
+                             org.springframework.validation.BindingResult bindingResult, Model model) {
+        if (bindingResult.hasErrors()) {
+            customer.setPassword("");
+            model.addAttribute("error", bindingResult.getFieldError().getDefaultMessage());
+            return "staff-form";
+        }
         try {
         userService.createUser(customer);
         return "redirect:/staff";

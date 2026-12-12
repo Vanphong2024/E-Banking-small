@@ -8,10 +8,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.phong.mini_banking.entity.Admin;
 import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.repository.Adminrepository;
+import com.phong.mini_banking.repository.StaffAuditLogRepository;
+import com.phong.mini_banking.entity.StaffAuditLog;
+import com.phong.mini_banking.util.EmailNormalizer;
 import java.util.List;
 
 @Service 
@@ -21,27 +28,36 @@ public class Adminservice implements UserDetailsService {
 private final Adminrepository adminRepository;
     private final PasswordEncoder passwordEncoder;
 private final SessionRegistry sessionRegistry;
+private final StaffAuditLogRepository staffAuditLogRepository;
 
 public Adminservice(Adminrepository adminRepository, PasswordEncoder passwordEncoder,
-                    SessionRegistry sessionRegistry) {
+                    SessionRegistry sessionRegistry, StaffAuditLogRepository staffAuditLogRepository) {
         this.adminRepository = adminRepository;
         this.passwordEncoder = passwordEncoder;
     this.sessionRegistry = sessionRegistry;
+    this.staffAuditLogRepository = staffAuditLogRepository;
     }
 
     public List<Admin> getStaff() {
         return adminRepository.findByRole(Role.STAFF);
     }
 
-    public Admin createStaff(String fullName, String email, String password) {
-        fullName = fullName.trim();
-        email = email.trim();
+    public long getStaffCount() {
+        return adminRepository.countByRole(Role.STAFF);
+    }
 
-        if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Admin createStaff(String fullName, String email, String password) {
+        if (fullName == null || fullName.isBlank() || password == null || password.isBlank()) {
             throw new IllegalArgumentException("Vui lòng nhập đầy đủ thông tin Staff");
         }
+        fullName = fullName.strip();
+        email = EmailNormalizer.normalize(email);
+        if (fullName.length() > 100 || email.length() > 255 || password.length() > 72) {
+            throw new IllegalArgumentException("Thông tin Staff vượt quá độ dài cho phép.");
+        }
 
-        if (adminRepository.findByEmail(email).isPresent()) {
+        if (adminRepository.findByNormalizedEmail(email).isPresent()) {
             throw new IllegalArgumentException("Email Staff đã tồn tại");
         }
 
@@ -61,13 +77,19 @@ public Adminservice(Adminrepository adminRepository, PasswordEncoder passwordEnc
         }
     }
 
-    public Admin toggleStaffStatus(Long staffId) {
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public Admin toggleStaffStatus(Long staffId, String performedBy) {
         Admin staff = adminRepository.findById(staffId)
                 .filter(account -> account.getRole() == Role.STAFF)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Staff"));
+        requireActor(performedBy);
+        String oldStatus = staff.getStatus();
         staff.setStatus("ACTIVE".equals(staff.getStatus()) ? "LOCKED" : "ACTIVE");
         Admin updated = adminRepository.saveAndFlush(staff);
-        invalidateSessions(updated.getEmail());
+        staffAuditLogRepository.save(new StaffAuditLog(
+                staffId, performedBy, "STATUS", oldStatus, updated.getStatus()));
+        invalidateSessionsAfterCommit(updated.getEmail());
         return updated;
     }
 
@@ -81,21 +103,52 @@ public Adminservice(Adminrepository adminRepository, PasswordEncoder passwordEnc
         }
     }
 
-    public Admin toggleCustomerAccountPermission(Long staffId) {
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public Admin toggleCustomerAccountPermission(Long staffId, String performedBy) {
         Admin staff = adminRepository.findById(staffId)
                 .filter(account -> account.getRole() == Role.STAFF)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Staff"));
-        staff.setCanManageCustomerAccounts(!staff.isCanManageCustomerAccounts());
+        requireActor(performedBy);
+        boolean oldPermission = staff.isCanManageCustomerAccounts();
+        staff.setCanManageCustomerAccounts(!oldPermission);
         Admin updated = adminRepository.saveAndFlush(staff);
-        invalidateSessions(updated.getEmail());
+        staffAuditLogRepository.save(new StaffAuditLog(staffId, performedBy, "CUSTOMER_ACCOUNT_PERMISSION",
+                Boolean.toString(oldPermission), Boolean.toString(updated.isCanManageCustomerAccounts())));
+        invalidateSessionsAfterCommit(updated.getEmail());
         return updated;
+    }
+
+    private void requireActor(String performedBy) {
+        if (performedBy == null || performedBy.isBlank()) {
+            throw new IllegalArgumentException("Không xác định được Admin thực hiện.");
+        }
+    }
+
+    private void invalidateSessionsAfterCommit(String email) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            invalidateSessions(email);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                invalidateSessions(email);
+            }
+        });
     }
 
     // Thêm các phương thức để quản lý Admin nếu cần thiết
 @Override 
    public  UserDetails loadUserByUsername(String email) 
    throws UsernameNotFoundException {
-        Admin admin =adminRepository.findByEmail(email)
+        String normalizedEmail;
+        try {
+            normalizedEmail = EmailNormalizer.normalize(email);
+        } catch (IllegalArgumentException exception) {
+            throw new UsernameNotFoundException("Admin or Staff not found");
+        }
+        Admin admin = adminRepository.findByNormalizedEmail(normalizedEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("Admin not found with email: " + email));
  // 2. Kiểm tra Role
         if (admin.getRole() != Role.ADMIN && admin.getRole() != Role.STAFF) {
