@@ -1,6 +1,4 @@
 package com.phong.mini_banking.controller;
-import java.util.Map;
-
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import com.phong.mini_banking.dto.BankAccountCreateRequest;
@@ -12,10 +10,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.dao.DataAccessException;
+import org.springframework.security.access.prepost.PreAuthorize;
 @Controller
 @RequestMapping("/bank-account")
 
@@ -44,6 +41,7 @@ public String showCreateFrom(Model model) {
 }
 // 3 sử lý thêm tài khoản 
 @PostMapping("/create")
+@PreAuthorize("hasRole('STAFF') and hasAuthority('STAFF_CUSTOMER_ACCOUNT')")
 public String createBankAccount(@ModelAttribute("bankAccountRequest") BankAccountCreateRequest request,
                                 RedirectAttributes flash) {
     try {
@@ -61,6 +59,7 @@ public String createBankAccount(@ModelAttribute("bankAccountRequest") BankAccoun
 
 // gửi yêu cầu tạo tài khoản 
 @PostMapping("/open-account/{userId}")
+@PreAuthorize("hasRole('STAFF') and hasAuthority('STAFF_CUSTOMER_ACCOUNT')")
 public String openAccount(@PathVariable ("userId") Long userId, RedirectAttributes flash){
     try {
         bankAccountService.openAccountForUserId(userId);
@@ -73,15 +72,4 @@ public String openAccount(@PathVariable ("userId") Long userId, RedirectAttribut
         return "redirect:/staff";
     }
 }
-@GetMapping("/receiver-name")
-@ResponseBody
-public Map<String, String> getReceiverName(
-        @RequestParam("accountNumber") String accountNumber) {
-
-    String receiverName =
-            bankAccountService.getReceiverName(accountNumber);
-
-    return Map.of("receiverName", receiverName);
-}
-
 }    

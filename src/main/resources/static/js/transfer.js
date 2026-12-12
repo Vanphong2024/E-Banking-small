@@ -1,6 +1,16 @@
 document.addEventListener("DOMContentLoaded", function () {
     const accountInput = document.getElementById("receiverAccountNumber");
     const receiverName = document.getElementById("receiverName");
+    const amountInput = document.getElementById("amountDisplay");
+    const rawAmountInput = document.getElementById("amount");
+    const transferForm = amountInput.form;
+
+    const syncRawAmount = () => {
+        rawAmountInput.value = window.formatVndInput(amountInput);
+    };
+
+    amountInput.addEventListener("input", syncRawAmount);
+    transferForm.addEventListener("submit", syncRawAmount);
 
     accountInput.addEventListener("input", function () {
         const accountNumber = accountInput.value.trim();

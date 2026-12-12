@@ -100,18 +100,18 @@
                 <div class="form-divider"></div>
 
                 <div class="form-group">
-                    <label for="amount">Số tiền chuyển</label>
+                    <label for="amountDisplay">Số tiền chuyển</label>
 
                     <div class="amount-input">
                         <input
-                            type="number"
-                            id="amount"
-                            name="amount"
+                            type="text"
+                            id="amountDisplay"
                             placeholder="0"
-                            min="1"
-                            step="1"
+                            inputmode="numeric"
+                            pattern="[0-9.]+"
                             required>
 
+                        <input type="hidden" id="amount" name="amount">
                         <span>VNĐ</span>
                     </div>
                 </div>
@@ -241,7 +241,8 @@
 
 
 <!-- Chỉ tải file này một lần, sau toàn bộ giao diện -->
-<script th:src="@{/js/transfer.js?v=2}"></script>
+<script th:src="@{/js/money-input.js?v=1}"></script>
+<script th:src="@{/js/transfer.js?v=3}"></script>
 <script th:src="@{/js/customer-session.js}" th:data-status-url="@{/customer/session-status}" th:data-login-url="@{/customer/login}" defer></script>
 </body>
 </html>

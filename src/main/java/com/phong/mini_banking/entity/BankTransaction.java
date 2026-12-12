@@ -11,11 +11,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.Index;
 
     
-  @Entity
-@Table(name = "transactions")
-public class transaction {
+@Entity
+@Table(name = "transactions", indexes = {
+        @Index(name = "idx_transactions_sender_created", columnList = "sender_account_id, created_at"),
+        @Index(name = "idx_transactions_receiver_created", columnList = "receiver_account_id, created_at")
+})
+public class BankTransaction {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY) 
@@ -25,10 +30,10 @@ public class transaction {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal amount;
 
-    @Column(length = 255)
+    @Column(nullable = false, length = 255)
     private String description;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "deposit_request_id", unique = true, length = 36)
@@ -48,13 +53,14 @@ public class transaction {
     public void setPerformedBy(String performedBy) { this.performedBy = performedBy; }
 
     // senders and recives 
-    @ManyToOne
-    @JoinColumn(name = "sender_account_id", nullable = true)
+    @ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+    @JoinColumn(name = "sender_account_id", nullable = true,
+            foreignKey = @ForeignKey(name = "fk_transactions_sender_account"))
     private BankAccount senderAccount;
 
-    @ManyToOne
-    @JoinColumn(name = "receiver_account_id")
-    
+    @ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+    @JoinColumn(name = "receiver_account_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_transactions_receiver_account"))
     private BankAccount receiverAccount;
 
 

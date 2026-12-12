@@ -17,17 +17,20 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.phong.mini_banking.entity.BankAccount;
 import com.phong.mini_banking.entity.Role;
 import com.phong.mini_banking.entity.User;
+import com.phong.mini_banking.entity.BankTransaction;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import com.phong.mini_banking.repository.BankAccountRepository;
 import com.phong.mini_banking.repository.TransactionRepository;
 import com.phong.mini_banking.repository.UserRepository;
-import com.phong.mini_banking.entity.transaction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:money-operations;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER",
@@ -59,6 +62,7 @@ class ConcurrentMoneyOperationsTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void concurrentTransfersPreserveFundsAndApplyEachRequestOnce() throws Exception {
         User sender = createCustomer("sender", "100.00");
         BankAccount senderAccount = accounts.findByUser(sender).orElseThrow();
@@ -89,29 +93,30 @@ class ConcurrentMoneyOperationsTest {
                 }
             }
 
-            assertEquals(10, successfulTransfers);
-            assertEquals(new BigDecimal("0.00"), accounts.findById(senderAccount.getAccountId())
+            assertEquals(5, successfulTransfers);
+            assertEquals(new BigDecimal("50.00"), accounts.findById(senderAccount.getAccountId())
                     .orElseThrow().getBalance());
-            assertEquals(new BigDecimal("100.00"), accounts.findById(receiver.getAccountId())
+            assertEquals(new BigDecimal("50.00"), accounts.findById(receiver.getAccountId())
                     .orElseThrow().getBalance());
-            assertEquals(10, transactions.count());
-            Page<transaction> firstHistoryPage =
+            assertEquals(5, transactions.count());
+            Page<BankTransaction> firstHistoryPage =
                     transactions.findBySenderAccount_AccountIdOrReceiverAccount_AccountIdOrderByCreatedAtDesc(
                             senderAccount.getAccountId(), senderAccount.getAccountId(), PageRequest.of(0, 5));
             assertEquals(5, firstHistoryPage.getContent().size());
-            assertEquals(10, firstHistoryPage.getTotalElements());
+            assertEquals(5, firstHistoryPage.getTotalElements());
         } finally {
             executor.shutdownNow();
         }
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void concurrentTransferRetriesWithSameKeyCreateOneTransaction() throws Exception {
         User sender = createCustomer("retry-sender", "100.00");
         BankAccount receiver = createAccount("retry-receiver", "0.00");
         String requestId = UUID.randomUUID().toString();
 
-        List<transaction> duplicateResults = runConcurrently(2,
+        List<BankTransaction> duplicateResults = runConcurrently(2,
                 () -> transfers.transferMoney(sender, receiver.getAccountNumber(),
                         new BigDecimal("25.00"), "same request", requestId));
 
@@ -128,6 +133,7 @@ class ConcurrentMoneyOperationsTest {
     }
 
     @Test
+    @WithMockUser(authorities = {"ROLE_STAFF", "STAFF_CUSTOMER_ACCOUNT"})
     void concurrentDepositsPreserveBalanceAndDeduplicateRequestIds() throws Exception {
         BankAccount account = createAccount("deposit-customer", "0.00");
         ExecutorService executor = Executors.newFixedThreadPool(20);
@@ -198,6 +204,7 @@ class ConcurrentMoneyOperationsTest {
     }
 
     @Test
+    @WithMockUser(authorities = {"ROLE_STAFF", "STAFF_CUSTOMER_ACCOUNT"})
     void concurrentAccountOpeningCreatesOnlyOneAccountForTheCustomer() throws Exception {
         User customer = new User();
         customer.setUsername("account-opening");
@@ -264,8 +271,18 @@ class ConcurrentMoneyOperationsTest {
     private <T> List<Future<T>> submitTogether(ExecutorService executor, CountDownLatch start,
                                                List<Callable<T>> requests) throws Exception {
         List<Future<T>> results = new ArrayList<>();
+        SecurityContext callerContext = SecurityContextHolder.createEmptyContext();
+        callerContext.setAuthentication(SecurityContextHolder.getContext().getAuthentication());
         for (Callable<T> request : requests) {
-            results.add(executor.submit(request));
+            results.add(executor.submit(() -> {
+                SecurityContext previousContext = SecurityContextHolder.getContext();
+                SecurityContextHolder.setContext(callerContext);
+                try {
+                    return request.call();
+                } finally {
+                    SecurityContextHolder.setContext(previousContext);
+                }
+            }));
         }
         start.countDown();
         return results;

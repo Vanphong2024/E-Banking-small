@@ -11,6 +11,7 @@ import java.util.List;
 import java.math.BigDecimal;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @Service
 public class BankAccountService {
@@ -53,6 +54,7 @@ public String gererateAccountNumber(){
     return accountNumber;
 }
 @Transactional
+@PreAuthorize("hasRole('STAFF') and hasAuthority('STAFF_CUSTOMER_ACCOUNT')")
 public BankAccount openAccountForUserId(Long userId) {
     if (userId == null) {
         throw new IllegalArgumentException("Vui lòng chọn khách hàng.");
@@ -81,7 +83,7 @@ BankAccount bankAccount = new BankAccount();
 bankAccount.setAccountNumber(accountNumber);
 bankAccount.setUser(user);
 bankAccount.setBalance(BigDecimal.ZERO);
-bankAccount.setStatus("ACTIVE");
+bankAccount.setStatus(BankAccountRules.ACTIVE);
 
 try {
     BankAccount created = bankAccountRepository.saveAndFlush(bankAccount);
@@ -96,12 +98,13 @@ try {
 
 }
 // viết hàm lấy id người dùng từ userId
-public Long getReciverName(String accountNumber){
+public Long getReceiverUserIdByAccountNumber(String accountNumber){
+    if (accountNumber == null || accountNumber.isBlank()) {
+        throw new IllegalArgumentException("Số tài khoản người nhận không hợp lệ.");
+    }
     // Lấy thông tin tài khoản từ số tài khoản
-    BankAccount account = bankAccountRepository.findByAccountNumber(accountNumber)
-            .orElseThrow(() ->
-                new IllegalArgumentException("Không tìm thấy tài khoản")
-            );
+    BankAccount account = bankAccountRepository.findByAccountNumber(accountNumber.strip())
+            .orElseThrow(() -> new BankAccountNotFoundException("Không tìm thấy tài khoản."));
     return account.getUser().getUserId();
 }
 
@@ -113,8 +116,7 @@ public String getReceiverName(String accountNumber) {
 
     BankAccount account = bankAccountRepository
             .findByAccountNumber(accountNumber.trim())
-            .orElseThrow(() ->
-                    new IllegalArgumentException("Không tìm thấy tài khoản"));
+            .orElseThrow(() -> new BankAccountNotFoundException("Không tìm thấy tài khoản người nhận."));
 
     if (account.getUser() == null || account.getUser().getFullName() == null
             || account.getUser().getFullName().isBlank()) {
@@ -126,9 +128,7 @@ public String getReceiverName(String accountNumber) {
 
 public BankAccount findByUser(User user) {
    return bankAccountRepository.findByUser(user)
-            .orElseThrow(() ->
-                new IllegalArgumentException("Không tìm thấy tài khoản")
-            );
+            .orElseThrow(() -> new BankAccountNotFoundException("Không tìm thấy tài khoản ngân hàng."));
 }
 
 }

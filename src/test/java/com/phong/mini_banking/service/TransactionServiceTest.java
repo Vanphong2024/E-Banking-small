@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
-import com.phong.mini_banking.entity.transaction;
 import com.phong.mini_banking.repository.BankAccountRepository;
 import com.phong.mini_banking.repository.TransactionRepository;
 import com.phong.mini_banking.repository.UserRepository;
